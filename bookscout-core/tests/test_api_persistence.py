@@ -254,14 +254,22 @@ def test_api_returns_unified_error_when_result_is_not_ready(migrated_db):
 
 def test_concurrent_same_idempotency_key_creates_only_one_job(migrated_db):
     from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
 
-    def create_once(_):
-        client = TestClient(create_app(database_path=str(migrated_db), token=TOKEN))
-        return client.post("/jobs", json=PAYLOAD, headers=HEADERS)
+    from bookscout.sqlite_repository import SQLiteJobRepository
 
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        responses = list(executor.map(create_once, range(2)))
+    app = create_app(database_path=str(migrated_db), token=TOKEN)
+    barrier = Barrier(2)
+
+    with TestClient(app) as client:
+        def create_once(_):
+            barrier.wait(timeout=5)
+            return client.post('/jobs', json=PAYLOAD, headers=HEADERS)
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            responses = list(executor.map(create_once, range(2)))
 
     assert [response.status_code for response in responses] == [201, 201]
     assert responses[0].json() == responses[1].json()
-    assert len(SQLiteJobRepository(migrated_db).list_all()) == 1
+    repository = SQLiteJobRepository(str(migrated_db))
+    assert len(repository.list_all()) == 1
