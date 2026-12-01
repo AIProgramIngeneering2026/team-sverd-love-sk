@@ -128,6 +128,16 @@ One command runs unit, API, persistence, idempotency, migration, transaction, an
 python -m pytest -q
 ```
 
+Run tests with line and branch coverage (the configured minimum is 80%):
+
+```bash
+python -m pytest -q --cov=bookscout --cov-branch --cov-report=term-missing --cov-fail-under=80
+```
+
+The same coverage gate runs in GitHub Actions for every pull request. A failed test or coverage below 80% makes the required check fail; configure the `tests` workflow check as required in the repository's branch protection / ruleset settings to block merging.
+
+See [`docs/testing.md`](docs/testing.md) for the test pyramid, isolation strategy, critical regression scenarios, and the documented E2E path. The prompt and accepted/rejected AI review findings are in [`docs/ai-review.md`](docs/ai-review.md).
+
 ## Known MVP limits
 
 - The API is single-user and intended for loopback access. Multi-user ownership checks are not implemented.
