@@ -16,10 +16,12 @@ dependencies = [
 dev = ["pytest>=8.0", "pytest-cov>=5.0", "httpx>=0.27"]
 
 [tool.setuptools.packages.find]
+where = ["bookscout-core"]
 include = ["bookscout*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["bookscout-core/tests"]
+pythonpath = ["bookscout-core"]
 addopts = "-ra"
 
 [tool.coverage.run]
@@ -34,3 +36,6 @@ fail_under = 80
 
 [tool.setuptools.package-data]
 bookscout = ["migrations/*.sql"]
+
+[tool.setuptools]
+package-dir = {"" = "bookscout-core"}
