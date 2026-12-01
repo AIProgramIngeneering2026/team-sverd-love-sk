@@ -16,6 +16,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+
+      - name: Show dependency versions
+        run: |
+            python --version
+            python -m pip show fastapi pydantic starlette
+
       - name: Checkout repository
         uses: actions/checkout@v6
 
