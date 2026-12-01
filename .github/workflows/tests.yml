@@ -1,32 +1,17 @@
-
-name: tests
+name: Tests
 
 on:
-  pull_request:
-    branches: [main]
   push:
-    branches: [main]
-
-permissions:
-  contents: read
+  pull_request:
 
 jobs:
   tests:
-    name: tests
     runs-on: ubuntu-latest
 
     steps:
+      - uses: actions/checkout@v4
 
-      - name: Show dependency versions
-        run: |
-            python --version
-            python -m pip show fastapi pydantic starlette
-
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
@@ -35,7 +20,12 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
-      - name: Run tests and check coverage
+      - name: Show dependency versions
+        run: |
+          python --version
+          python -m pip show fastapi pydantic starlette
+
+      - name: Run tests with coverage
         run: |
           python -m pytest -q \
             --cov=bookscout \
