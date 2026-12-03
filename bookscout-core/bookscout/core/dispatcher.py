@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from time import monotonic, sleep
 from typing import Any
 from uuid import uuid4
 
@@ -30,7 +31,7 @@ class Dispatcher:
         if idempotency_key is not None:
             existing = self.jobs.get_by_idempotency_key(idempotency_key, request_hash or "")
             if existing is not None:
-                return existing
+                return self._wait_for_completion(existing)
         steps = self.registry.get_workflow(operation)
 
         # Validate public input before creating/persisting a Job.
@@ -40,7 +41,7 @@ class Dispatcher:
         job = Job(request_id=request_id)
         job, created = self.jobs.create_or_get(job, idempotency_key, request_hash)
         if not created:
-            return job
+            return self._wait_for_completion(job)
         job.transition(steps[0].state)
         self.jobs.save(job)
         context = ToolContext(
@@ -130,6 +131,16 @@ class Dispatcher:
                        error_code=failure.get("code"),
                        error_message=failure.get("message"))
         self.jobs.save(job)
+        return job
+
+    def _wait_for_completion(self, job: Job) -> Job:
+        """Wait for the owner of an existing idempotent request to finish."""
+        deadline = monotonic() + self.deadline_seconds + 5
+        while job.state not in TERMINAL_STATES:
+            if monotonic() >= deadline:
+                raise TimeoutError(f"Job {job.id} did not complete in time")
+            sleep(0.05)
+            job = self.get_job(job.id)
         return job
 
     def get_job(self, job_id: str) -> Job:

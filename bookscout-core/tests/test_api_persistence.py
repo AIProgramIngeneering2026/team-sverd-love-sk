@@ -230,3 +230,46 @@ def test_inflight_job_is_marked_failed_and_persisted_after_restart(migrated_db):
     assert recovered.state is JobState.FAILED
     assert recovered.error_code == "APP_RESTARTED"
     assert SQLiteJobRepository(migrated_db).history(job.id)[-1]["to_state"] == "FAILED"
+
+
+def test_api_returns_unified_error_when_result_is_not_ready(migrated_db):
+    client = TestClient(create_app(database_path=str(migrated_db), token=TOKEN))
+    created = client.post("/jobs", json=PAYLOAD, headers=HEADERS)
+    job_id = created.json()["job_id"]
+    # A completed result is normally available immediately; insert a valid in-flight Job
+    # to exercise the API's result-not-ready conflict without mocking the repository.
+    from bookscout.core.job import Job, JobState
+    repository = SQLiteJobRepository(migrated_db)
+    pending = Job(request_id="pending-result")
+    repository.add(pending)
+    pending.transition(JobState.VALIDATING)
+    repository.save(pending)
+
+    response = client.get(f"/jobs/{pending.id}/result", headers=HEADERS)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "job_result_unavailable"
+    assert set(response.json()["error"]) == {"code", "message", "details"}
+
+
+def test_concurrent_same_idempotency_key_creates_only_one_job(migrated_db):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from bookscout.sqlite_repository import SQLiteJobRepository
+
+    app = create_app(database_path=str(migrated_db), token=TOKEN)
+    barrier = Barrier(2)
+
+    with TestClient(app) as client:
+        def create_once(_):
+            barrier.wait(timeout=5)
+            return client.post('/jobs', json=PAYLOAD, headers=HEADERS)
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            responses = list(executor.map(create_once, range(2)))
+
+    assert [response.status_code for response in responses] == [201, 201]
+    assert responses[0].json() == responses[1].json()
+    repository = SQLiteJobRepository(str(migrated_db))
+    assert len(repository.list_all()) == 1
