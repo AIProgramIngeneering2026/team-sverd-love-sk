@@ -1,4 +1,6 @@
 import re
+from datetime import datetime, timezone
+from bookscout.adapters.open_library import CatalogError
 from typing import Any, Protocol
 
 from bookscout.core.contracts import ToolContext, ToolError, ToolResult
@@ -46,6 +48,15 @@ class ValidateIsbnTool:
         return ToolResult(value={"isbn13": isbn, "was_converted_from_isbn10": False})
 
 
+class CatalogAdapter(Protocol):
+    def search(self, *, isbn: str, budget: float | None = None) -> list[dict[str, Any]]: ...
+
+
+class DemoCatalogAdapter:
+    def search(self, *, isbn: str, budget: float | None = None):
+        return [{"title": "Демонстрационная книга"}]
+
+
 class ResolveBookTool:
     name = "resolve_book"
     version = "1.0"
@@ -55,14 +66,26 @@ class ResolveBookTool:
         "additionalProperties": False,
     }
 
+    def __init__(self, adapter: CatalogAdapter):
+        self.adapter = adapter
+
     def execute(self, input_data: dict[str, Any], context: ToolContext):
         isbn13 = input_data["isbn13"]
         if len(isbn13) != 13 or not isbn13.isdigit():
             return ToolResult(error=ToolError("BOOK_QUERY_INVALID",
                 "Нужен корректный ISBN-13", field="isbn13"))
-        # Deterministic placeholder until the bibliographic API adapter is added.
+        budget = ((context.deadline - datetime.now(timezone.utc)).total_seconds()
+                  if context.deadline is not None else None)
+        if budget is not None and budget <= 0:
+            return ToolResult(error=ToolError("STORE_TIMEOUT", "Истекло время ожидания"))
+        try:
+            books = self.adapter.search(isbn=isbn13, budget=budget)
+        except CatalogError as exc:
+            return ToolResult(error=ToolError(exc.code, str(exc)))
+        if not books:
+            return ToolResult(error=ToolError("BOOK_NOT_FOUND", "Издание не найдено"))
         return ToolResult(value={"edition": {
-            "edition_id": f"isbn:{isbn13}", "title": "Демонстрационная книга",
+            "edition_id": f"isbn:{isbn13}", "title": books[0]["title"],
             "isbn13": isbn13,
         }})
 

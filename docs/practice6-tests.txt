@@ -1,0 +1,38 @@
+........................................................................ [ 80%]
+.................                                                        [100%]
+=============================== warnings summary ===============================
+bookscout-core/tests/test_api_persistence.py::test_openapi_contract_is_machine_readable_and_matches_runtime
+  /opt/pyvenv/lib/python3.13/site-packages/pydantic/fields.py:257: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2d96dea200>
+    alias_is_set = any(alias is not None for alias in (self.alias, self.validation_alias, self.serialization_alias))
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+bookscout-core/tests/test_api_persistence.py::test_openapi_contract_is_machine_readable_and_matches_runtime
+  /opt/pyvenv/lib/python3.13/site-packages/pydantic/fields.py:257: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2d96ce71f0>
+    alias_is_set = any(alias is not None for alias in (self.alias, self.validation_alias, self.serialization_alias))
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.13.5-final-0 ________________
+
+Name                                                Stmts   Miss Branch BrPart  Cover   Missing
+-----------------------------------------------------------------------------------------------
+bookscout-core/bookscout/adapters/open_library.py      61      8     22      5    84%   17, 26, 31, 37->exit, 44-45, 65-66, 68
+bookscout-core/bookscout/api.py                       132     18     36      7    83%   84, 115-118, 120->122, 126-131, 142, 175, 204, 214, 222-225, 229
+bookscout-core/bookscout/app.py                        21      4      6      1    81%   42-44, 49
+bookscout-core/bookscout/core/contracts.py             30      1      2      1    94%   26
+bookscout-core/bookscout/core/dispatcher.py           108     20     44     10    79%   57, 59, 70, 73, 77, 89, 94-96, 102-104, 115-118, 128, 140-143, 155-156
+bookscout-core/bookscout/core/job.py                   77      2     16      2    96%   85, 108
+bookscout-core/bookscout/core/registry.py              66      6     28      5    88%   32-33, 42, 60, 66->71, 76, 81
+bookscout-core/bookscout/core/repository.py            38      5     14      5    81%   23, 30, 44, 51, 61
+bookscout-core/bookscout/migrate.py                    12     12      4      0     0%   1-17
+bookscout-core/bookscout/sqlite_repository.py         120     14     30      5    83%   36->exit, 60, 82-100, 113, 124->132, 195->197
+bookscout-core/bookscout/tools/builtin.py             120     20     42     10    77%   31-40, 43, 75, 80, 127, 132, 163, 191, 194-199, 202
+-----------------------------------------------------------------------------------------------
+TOTAL                                                 806    110    244     51    82%
+
+5 files skipped due to complete coverage.
+Required test coverage of 80% reached. Total coverage: 82.38%
+89 passed, 2 warnings in 6.15s

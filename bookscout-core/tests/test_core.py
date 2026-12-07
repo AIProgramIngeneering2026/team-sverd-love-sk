@@ -322,3 +322,8 @@ def test_store_tool_rejects_offer_prices_outside_supported_range(price):
 
     assert result.value["offers"] == []
     assert result.value["source_results"][0]["error_code"] == "STORE_RESPONSE_INVALID"
+
+
+@pytest.fixture(autouse=True)
+def offline_catalog(monkeypatch):
+    monkeypatch.setenv("BOOKSCOUT_CATALOG_MODE", "demo")

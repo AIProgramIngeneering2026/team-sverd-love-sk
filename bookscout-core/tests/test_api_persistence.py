@@ -273,3 +273,8 @@ def test_concurrent_same_idempotency_key_creates_only_one_job(migrated_db):
     assert responses[0].json() == responses[1].json()
     repository = SQLiteJobRepository(str(migrated_db))
     assert len(repository.list_all()) == 1
+
+
+@pytest.fixture(autouse=True)
+def offline_catalog(monkeypatch):
+    monkeypatch.setenv("BOOKSCOUT_CATALOG_MODE", "demo")

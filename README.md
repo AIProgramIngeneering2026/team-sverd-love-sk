@@ -94,3 +94,18 @@ python -m app
 Документы описывают целевой MVP и план работ. Доступность API и
 легальность конкретного способа получения цен должны быть подтверждены
 отдельно до включения магазина в релиз.
+
+## Практика 6: внешний каталог
+
+`books.search` по ISBN по умолчанию использует Open Library (`GET /search.json`).
+`BOOKSCOUT_CATALOG_URL` переопределяет базовый URL; `BOOKSCOUT_CATALOG_MODE=demo`
+включает прежний автономный демонстрационный каталог. Цены магазинов пока демонстрационные.
+
+Из корня репозитория после `python -m pip install -e '.[dev]'`:
+
+```bash
+python -m pytest -q bookscout-core/tests/test_open_library_contract.py
+```
+
+Тесты запускают локальный fake HTTP-сервис, не требуют ключей и входят в общий CI.
+Отчёт и результаты регрессии: [docs/practice6.md](docs/practice6.md).

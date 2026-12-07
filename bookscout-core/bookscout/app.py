@@ -1,15 +1,20 @@
+import os
+from bookscout.adapters.open_library import OpenLibraryAdapter
 from bookscout.core.dispatcher import Dispatcher
 from bookscout.core.registry import PipelineStep, ToolRegistry
 from bookscout.core.job import JobState
 from bookscout.core.repository import InMemoryJobRepository
 from bookscout.tools.builtin import (
-    NormalizeOffersTool, ResolveBookTool, SearchStoreOffersTool, ValidateIsbnTool,
+    DemoCatalogAdapter, NormalizeOffersTool, ResolveBookTool, SearchStoreOffersTool, ValidateIsbnTool,
 )
 
 
-def build_dispatcher(repository=None, *, recover_interrupted=True):
+def build_dispatcher(repository=None, *, recover_interrupted=True, catalog_adapter=None):
+    if catalog_adapter is None:
+        catalog_adapter = (DemoCatalogAdapter() if os.getenv("BOOKSCOUT_CATALOG_MODE") == "demo"
+                           else OpenLibraryAdapter())
     registry = ToolRegistry()
-    for tool in (ValidateIsbnTool(), ResolveBookTool(),
+    for tool in (ValidateIsbnTool(), ResolveBookTool(catalog_adapter),
                  SearchStoreOffersTool(), NormalizeOffersTool()):
         registry.register(tool)
     # Workflow is configuration; Dispatcher has no concrete Tool names.
