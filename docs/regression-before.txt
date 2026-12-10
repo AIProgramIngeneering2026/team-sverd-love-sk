@@ -1,0 +1,19 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________________ test_project_blank_title_regression ______________________
+
+fake = <class 'test_open_library_contract.fake.<locals>.Fake'>
+project = <function project.<locals>.run at 0x7f8d4f7b0540>
+
+    def test_project_blank_title_regression(fake, project):
+        fake.replies.append((200, 'application/json', {'docs': [{'title': ' '}]}, 0))
+        response, job = project()
+>       assert response.status_code == 502
+E       assert 201 == 502
+E        +  where 201 = <Response [201 Created]>.status_code
+
+bookscout-core/tests/test_open_library_contract.py:150: AssertionError
+=========================== short test summary info ============================
+FAILED bookscout-core/tests/test_open_library_contract.py::test_project_blank_title_regression - assert 201 == 502
+ +  where 201 = <Response [201 Created]>.status_code
+1 failed, 18 deselected in 0.62s

@@ -144,3 +144,14 @@ See [`docs/testing.md`](docs/testing.md) for the test pyramid, isolation strateg
 - Workflow execution is synchronous in the HTTP request. A future iteration may move it to a background worker while preserving the same Job contract.
 - Bibliographic lookup and store adapters are demo implementations; `example.org` is not a real store offer.
 - Payment, order management, performer accounts, and support-only operations do not exist in BookScout.
+
+## External catalog (practice 6)
+
+By default `books.search` resolves ISBN via Open Library. Set `BOOKSCOUT_CATALOG_URL`
+to override the service address, or `BOOKSCOUT_CATALOG_MODE=demo` for offline demo mode.
+Store prices remain demo data. An empty catalog result returns HTTP 404 (`book_not_found`).
+From the repository root, run:
+
+```bash
+python -m pytest -q bookscout-core/tests/test_open_library_contract.py
+```

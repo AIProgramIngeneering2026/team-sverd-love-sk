@@ -144,7 +144,7 @@ def create_app(*, database_path: str | None = None, token: str | None = None,
                             headers=exc.headers)
 
     @app.post("/jobs", status_code=201, response_model=JobResponse,
-              responses={401: {"model": ErrorResponse}, 409: {"model": ErrorResponse},
+              responses={401: {"model": ErrorResponse}, 404: {"model": ErrorResponse}, 409: {"model": ErrorResponse},
                          422: {"model": ErrorResponse}, 500: {"model": ErrorResponse},
                          502: {"model": ErrorResponse}, 503: {"model": ErrorResponse},
                          504: {"model": ErrorResponse}})
@@ -161,7 +161,7 @@ def create_app(*, database_path: str | None = None, token: str | None = None,
         )
         if job.state is JobState.FAILED and job.error_code:
             client_errors = {"ISBN_FORMAT_INVALID", "ISBN_CHECKSUM_INVALID", "BOOK_QUERY_INVALID"}
-            upstream_status = {"STORE_TIMEOUT": 504, "STORE_UNAVAILABLE": 503,
+            upstream_status = {"BOOK_NOT_FOUND": 404, "STORE_TIMEOUT": 504, "STORE_UNAVAILABLE": 503,
                                "STORE_RESPONSE_INVALID": 502, "STORE_SOURCES_FAILED": 502}
             if job.error_code in client_errors:
                 status = 422
