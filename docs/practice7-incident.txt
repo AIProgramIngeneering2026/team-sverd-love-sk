@@ -1,0 +1,6 @@
+{"time": "2026-12-16T06:33:35.870957+00:00", "level": "INFO", "event": "job.started", "correlation_id": "916cd5ec-43db-492a-b525-8af8e807c557", "job_id": "da1038e2-403a-4708-8797-044823c2a7f9", "operation": "books.search", "outcome": null, "error_code": null, "status": null}
+{"time": "2026-12-16T06:33:36.125757+00:00", "level": "WARNING", "event": "job.finished", "correlation_id": "916cd5ec-43db-492a-b525-8af8e807c557", "job_id": "da1038e2-403a-4708-8797-044823c2a7f9", "operation": "books.search", "outcome": "FAILED", "error_code": "STORE_UNAVAILABLE", "status": null}
+{"time": "2026-12-16T06:33:36.126247+00:00", "level": "INFO", "event": "http.completed", "correlation_id": "916cd5ec-43db-492a-b525-8af8e807c557", "job_id": "da1038e2-403a-4708-8797-044823c2a7f9", "operation": "books.search", "outcome": null, "error_code": null, "status": 503}
+{"time": "2026-12-16T06:33:36.128327+00:00", "level": "INFO", "event": "http.completed", "correlation_id": "e8949dd8-555f-4284-9be4-579aca23b0bc", "job_id": "da1038e2-403a-4708-8797-044823c2a7f9", "operation": null, "outcome": null, "error_code": null, "status": 200}
+.
+1 passed, 2 deselected in 0.57s

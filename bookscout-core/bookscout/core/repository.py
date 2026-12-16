@@ -4,6 +4,7 @@ from .job import Job
 
 
 class JobRepository(Protocol):
+    def check_ready(self) -> None: ...
     def add(self, job: Job) -> None: ...
     def create_or_get(self, job: Job, idempotency_key: str | None, request_hash: str | None) -> tuple[Job, bool]: ...
     def get_by_idempotency_key(self, key: str, request_hash: str) -> Job | None: ...
@@ -17,6 +18,9 @@ class InMemoryJobRepository:
     def __init__(self):
         self._jobs: dict[str, Job] = {}
         self._keys: dict[str, tuple[str, str]] = {}
+
+    def check_ready(self):
+        pass
 
     def add(self, job: Job):
         if job.id in self._jobs:

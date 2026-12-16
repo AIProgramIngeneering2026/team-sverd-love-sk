@@ -1,0 +1,27 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: bookscout
+      POSTGRES_USER: bookscout
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-demo-password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U bookscout -d bookscout']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  app:
+    build: .
+    environment:
+      BOOKSCOUT_DATABASE_URL: postgresql://bookscout:${POSTGRES_PASSWORD:-local-demo-password}@db:5432/bookscout
+      BOOKSCOUT_API_TOKEN: ${BOOKSCOUT_API_TOKEN:-local-demo-token}
+      BOOKSCOUT_CATALOG_MODE: ${BOOKSCOUT_CATALOG_MODE:-demo}
+    ports:
+      - '127.0.0.1:8000:8000'
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  pgdata:

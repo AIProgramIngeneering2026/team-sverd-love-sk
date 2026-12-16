@@ -1,0 +1,44 @@
+........................................................................ [ 76%]
+.....................s
+ERROR: Coverage failure: total of 78 is less than fail-under=80
+                                                                         [100%]
+=============================== warnings summary ===============================
+bookscout-core/tests/test_api_persistence.py::test_openapi_contract_is_machine_readable_and_matches_runtime
+  /opt/pyvenv/lib/python3.13/site-packages/pydantic_core/core_schema.py:4349: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f11d9a526b0>
+    def _dict_not_none(**kwargs: Any) -> Any:
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+bookscout-core/tests/test_api_persistence.py::test_openapi_contract_is_machine_readable_and_matches_runtime
+  /opt/pyvenv/lib/python3.13/site-packages/pydantic_core/core_schema.py:4349: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f11d98dc6d0>
+    def _dict_not_none(**kwargs: Any) -> Any:
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.13.5-final-0 ________________
+
+Name                                                Stmts   Miss Branch BrPart  Cover   Missing
+-----------------------------------------------------------------------------------------------
+bookscout-core/bookscout/adapters/open_library.py      61      8     22      5    84%   17, 26, 31, 37->exit, 44-45, 65-66, 68
+bookscout-core/bookscout/api.py                       167     25     38      8    82%   86, 91-92, 112-113, 148-151, 153->155, 159-164, 175, 210, 242, 252, 260-266, 270
+bookscout-core/bookscout/app.py                        21      4      6      1    81%   42-44, 49
+bookscout-core/bookscout/core/contracts.py             30      1      2      1    94%   26
+bookscout-core/bookscout/core/dispatcher.py           118     20     44     10    81%   49-52, 71, 73, 84, 87, 91, 103, 108-110, 116-118, 129-132, 142, 155, 169-170
+bookscout-core/bookscout/core/job.py                   77      2     16      2    96%   85, 108
+bookscout-core/bookscout/core/registry.py              66      6     28      5    88%   32-33, 42, 60, 66->71, 76, 81
+bookscout-core/bookscout/core/repository.py            40      4     14      4    85%   27, 34, 55, 65
+bookscout-core/bookscout/migrate.py                    12     12      4      0     0%   1-17
+bookscout-core/bookscout/postgres_repository.py        61     43     12      0    25%   10, 13-15, 19-21, 24, 28-30, 33-45, 48-56, 60-62, 65-67, 70-71, 74-75, 79-85
+bookscout-core/bookscout/sqlite_repository.py         125     14     30      5    84%   36->exit, 67, 89-107, 120, 131->139, 202->204
+bookscout-core/bookscout/tools/builtin.py             120     20     42     10    77%   31-40, 43, 75, 80, 127, 132, 163, 191, 194-199, 202
+bookscout-core/bookscout/transfer.py                   23     15      8      1    29%   11-22, 26-28
+-----------------------------------------------------------------------------------------------
+TOTAL                                                 955    174    266     52    78%
+
+6 files skipped due to complete coverage.
+FAIL Required test coverage of 80% not reached. Total coverage: 78.21%
+=========================== short test summary info ============================
+SKIPPED [1] bookscout-core/tests/test_postgres.py:16: Dedicated PostgreSQL test database not configured
+93 passed, 1 skipped, 2 warnings in 3.68s

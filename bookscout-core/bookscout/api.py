@@ -5,6 +5,8 @@ import hashlib
 import hmac
 import json
 import os
+from uuid import uuid4
+from bookscout.core.observability import event
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -85,7 +87,11 @@ def create_app(*, database_path: str | None = None, token: str | None = None,
 
     if dispatcher is None:
         db_path = database_path or os.getenv("BOOKSCOUT_DB_PATH", "bookscout.sqlite3")
-        repository = SQLiteJobRepository(db_path)
+        if database_path is None and os.getenv("BOOKSCOUT_DATABASE_URL"):
+            from bookscout.postgres_repository import PostgresJobRepository
+            repository = PostgresJobRepository(os.environ["BOOKSCOUT_DATABASE_URL"])
+        else:
+            repository = SQLiteJobRepository(db_path)
         # Startup recovery is persisted through the same repository adapter.
         base = build_dispatcher(repository=repository, recover_interrupted=True)
         dispatcher = base
@@ -95,6 +101,33 @@ def create_app(*, database_path: str | None = None, token: str | None = None,
         description="HTTP API for creating book-search Jobs and reading their state/results.",
     )
     app.state.dispatcher = dispatcher
+
+    @app.middleware("http")
+    async def correlate(request: Request, call_next):
+        request.state.correlation_id = str(uuid4())
+        request.state.job_id = None
+        request.state.operation = None
+        try:
+            response = await call_next(request)
+        except Exception:
+            response = JSONResponse(status_code=500, content=_error("internal_error", "Внутренняя ошибка сервиса"))
+        response.headers["X-Correlation-ID"] = request.state.correlation_id
+        event("http.completed", correlation_id=request.state.correlation_id,
+              job_id=request.state.job_id, operation=request.state.operation,
+              status=response.status_code)
+        return response
+
+    @app.get("/health/live")
+    def liveness():
+        return {"status": "alive"}
+
+    @app.get("/health/ready", responses={503: {"description": "Database unavailable"}})
+    def readiness():
+        try:
+            dispatcher.jobs.check_ready()
+        except Exception:
+            return JSONResponse(status_code=503, content={"status": "not_ready"})
+        return {"status": "ready"}
 
     async def authenticate(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
         if credentials is None or credentials.scheme.lower() != "bearer" or not hmac.compare_digest(
@@ -148,17 +181,19 @@ def create_app(*, database_path: str | None = None, token: str | None = None,
                          422: {"model": ErrorResponse}, 500: {"model": ErrorResponse},
                          502: {"model": ErrorResponse}, 503: {"model": ErrorResponse},
                          504: {"model": ErrorResponse}})
-    def create_job(payload: CreateJobRequest,
+    def create_job(payload: CreateJobRequest, request: Request,
                    idempotency_key: str = Header(..., alias="Idempotency-Key",
                                                  min_length=8, max_length=128),
                    _: bool = Depends(authenticate)):
         canonical = json.dumps(payload.model_dump(), ensure_ascii=False, sort_keys=True,
                                separators=(",", ":"))
         request_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        request.state.operation = payload.operation
         job = dispatcher.dispatch(
             payload.operation, payload.parameters,
-            idempotency_key=idempotency_key, request_hash=request_hash,
+            request_id=request.state.correlation_id, idempotency_key=idempotency_key, request_hash=request_hash,
         )
+        request.state.job_id = job.id
         if job.state is JobState.FAILED and job.error_code:
             client_errors = {"ISBN_FORMAT_INVALID", "ISBN_CHECKSUM_INVALID", "BOOK_QUERY_INVALID"}
             upstream_status = {"BOOK_NOT_FOUND": 404, "STORE_TIMEOUT": 504, "STORE_UNAVAILABLE": 503,
@@ -181,14 +216,16 @@ def create_app(*, database_path: str | None = None, token: str | None = None,
     @app.get("/jobs/{job_id}", response_model=JobResponse,
              responses={401: {"model": ErrorResponse}, 404: {"model": ErrorResponse},
                         422: {"model": ErrorResponse}, 500: {"model": ErrorResponse}})
-    def get_job(job_id: str, _: bool = Depends(authenticate)):
+    def get_job(job_id: str, request: Request, _: bool = Depends(authenticate)):
+        request.state.job_id = job_id
         return _job_view(dispatcher.get_job(job_id))
 
     @app.post("/jobs/{job_id}/cancel", response_model=JobResponse,
               responses={401: {"model": ErrorResponse}, 404: {"model": ErrorResponse},
                          409: {"model": ErrorResponse}, 422: {"model": ErrorResponse},
                          500: {"model": ErrorResponse}})
-    def cancel_job(job_id: str, _: bool = Depends(authenticate)):
+    def cancel_job(job_id: str, request: Request, _: bool = Depends(authenticate)):
+        request.state.job_id = job_id
         # The transport cannot assign a state; Job.cancel() enforces the domain transition.
         return _job_view(dispatcher.cancel(job_id))
 
@@ -196,7 +233,8 @@ def create_app(*, database_path: str | None = None, token: str | None = None,
              responses={401: {"model": ErrorResponse}, 404: {"model": ErrorResponse},
                         409: {"model": ErrorResponse}, 422: {"model": ErrorResponse},
                         500: {"model": ErrorResponse}})
-    def get_job_result(job_id: str, _: bool = Depends(authenticate)):
+    def get_job_result(job_id: str, request: Request, _: bool = Depends(authenticate)):
+        request.state.job_id = job_id
         job = dispatcher.get_job(job_id)
         if job.result is None:
             details = {"job_id": job.id, "state": job.state.value}
@@ -220,9 +258,12 @@ def create_app(*, database_path: str | None = None, token: str | None = None,
 
 def main():
     import uvicorn
+    import logging
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     host = os.getenv("BOOKSCOUT_API_HOST", "127.0.0.1")
     port = int(os.getenv("BOOKSCOUT_API_PORT", "8000"))
-    uvicorn.run(create_app(), host=host, port=port)
+    uvicorn.run(create_app(), host=host, port=port, access_log=False)
 
 
 if __name__ == "__main__":
