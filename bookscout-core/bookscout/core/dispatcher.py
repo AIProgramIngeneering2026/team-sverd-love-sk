@@ -8,6 +8,7 @@ from .errors import BookScoutError, InvalidTransition, JobNotFound, ToolContract
 from .job import Job, JobState, TERMINAL_STATES
 from .registry import ToolRegistry
 from .repository import JobRepository
+from .observability import event
 
 
 class Dispatcher:
@@ -42,6 +43,19 @@ class Dispatcher:
         job, created = self.jobs.create_or_get(job, idempotency_key, request_hash)
         if not created:
             return self._wait_for_completion(job)
+        event("job.started", correlation_id=job.request_id, job_id=job.id, operation=operation)
+        try:
+            result = self._execute(job, steps, payload, request_id)
+        except Exception:
+            event("job.execution_error", correlation_id=job.request_id, job_id=job.id,
+                  operation=operation, error_code="INTERNAL_ERROR", level="ERROR")
+            raise
+        event("job.finished", correlation_id=job.request_id, job_id=job.id,
+              operation=operation, outcome=result.state.value, error_code=result.error_code,
+              level="WARNING" if result.error_code else "INFO")
+        return result
+
+    def _execute(self, job, steps, payload, request_id):
         job.transition(steps[0].state)
         self.jobs.save(job)
         context = ToolContext(

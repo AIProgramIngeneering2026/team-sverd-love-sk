@@ -43,6 +43,13 @@ class SQLiteJobRepository:
         conn.execute("PRAGMA busy_timeout = 10000")
         return conn
 
+    def check_ready(self):
+        conn = self._connect()
+        try:
+            conn.execute("SELECT id FROM jobs LIMIT 1").fetchone()
+        finally:
+            conn.close()
+
     def add(self, job: Job) -> None:
         self.create_or_get(job, None, None)
 

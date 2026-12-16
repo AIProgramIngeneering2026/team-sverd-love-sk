@@ -109,3 +109,34 @@ python -m pytest -q bookscout-core/tests/test_open_library_contract.py
 
 Тесты запускают локальный fake HTTP-сервис, не требуют ключей и входят в общий CI.
 Отчёт и результаты регрессии: [docs/practice6.md](docs/practice6.md).
+
+## Практика 7: PostgreSQL и наблюдаемость
+
+Локальный запуск из чистого клона (Docker с Compose v2):
+
+```bash
+docker compose up -d --build
+curl -i http://127.0.0.1:8000/health/ready
+curl -i http://127.0.0.1:8000/health/live
+```
+
+По умолчанию используются публичные демонстрационные значения из `.env.example`,
+каталог demo и порт, доступный только на localhost. Для реального каталога задайте
+`BOOKSCOUT_CATALOG_MODE=openlibrary`. Для нелокального развёртывания замените
+демонстрационные пароли и токен; пароль в DSN должен быть URL-encoded.
+
+```bash
+bash scripts/verify-compose.sh
+# На пустой целевой БД, без параллельной записи:
+bash scripts/verify-transfer.sh
+python -m pip install -e '.[dev]'
+python -m pytest -q
+python -m pytest -q -s bookscout-core/tests/test_observability.py -k True
+docker compose logs app
+docker compose down
+```
+
+`docker compose down` сохраняет том PostgreSQL. Не удаляйте том с нужными данными.
+Для серверного интеграционного теста задайте `BOOKSCOUT_TEST_DATABASE_URL` на
+отдельную пустую PostgreSQL; CI предоставляет такую БД автоматически.
+Подробнее: [отчёт практики 7](docs/practice7.md).

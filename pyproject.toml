@@ -11,6 +11,7 @@ dependencies = [
   "fastapi>=0.115,<1.0",
   "uvicorn>=0.30,<1.0",
   "httpx>=0.28,<1.0",
+  "psycopg[binary]>=3.2,<4",
 ]
 
 [project.optional-dependencies]
@@ -36,7 +37,7 @@ skip_covered = true
 fail_under = 80
 
 [tool.setuptools.package-data]
-bookscout = ["migrations/*.sql"]
+bookscout = ["migrations/*.sql", "postgres_migrations/*.sql"]
 
 [tool.setuptools]
 package-dir = {"" = "bookscout-core"}
