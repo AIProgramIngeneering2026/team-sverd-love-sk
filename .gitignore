@@ -1,1 +1,8 @@
 /bookscout-core/bookscout_core.egg-info/
+
+.env
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage

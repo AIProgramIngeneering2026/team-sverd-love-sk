@@ -43,8 +43,9 @@ jobs:
           python --version
           python -m pip show fastapi pydantic starlette
 
-      - name: Run tests with coverage
+      - name: Run tests with coverage (including PostgreSQL and operator analysis)
         run: |
+          test -n "$BOOKSCOUT_TEST_DATABASE_URL"
           python -m pytest -q \
             --cov=bookscout \
             --cov-branch \

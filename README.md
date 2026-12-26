@@ -140,3 +140,80 @@ docker compose down
 Для серверного интеграционного теста задайте `BOOKSCOUT_TEST_DATABASE_URL` на
 отдельную пустую PostgreSQL; CI предоставляет такую БД автоматически.
 Подробнее: [отчёт практики 7](docs/practice7.md).
+
+## Практика 8: анализ завершённых Job
+
+Mock-агент встроен, не использует LLM, ключи или сетевые вызовы.
+Предложение не исполняется автоматически. План:
+[docs/practice8-plan.md](docs/practice8-plan.md), контракт:
+[docs/analysis-contract.md](docs/analysis-contract.md), проверка и фактические
+результаты: [docs/practice8.md](docs/practice8.md).
+
+### Демонстрация из чистого клона
+
+```bash
+docker compose up -d --build
+# Повторить проверку, если БД или приложение ещё запускаются:
+curl -i http://127.0.0.1:8000/health/ready
+bash scripts/verify-analysis.sh
+docker compose logs app
+```
+
+Скрипт создаёт демонстрационный поиск по ISBN, читает исходный результат,
+проверяет отсутствие анализа, получает предложение, принимает его с
+комментарием, повторяет PUT, проверяет равенство исходного результата
+и решения. Используется публичный локальный demo token из Compose, без
+личных ключей. Для ручной проверки после перезапуска подставьте
+`job_id` из вывода скрипта:
+
+```bash
+docker compose restart app
+curl -i http://127.0.0.1:8000/health/ready
+curl -s -H 'Authorization: Bearer local-demo-token' \
+  http://127.0.0.1:8000/jobs/JOB_ID/analysis
+docker compose down
+```
+
+Миграция 0002 автоматически применяется командой запуска контейнера;
+старые поля таблиц jobs и job_events не изменяются. Том не удаляется.
+
+### Тесты, в том числе с PostgreSQL
+
+Из корня репозитория в чистом виртуальном окружении:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev]'
+docker run --rm -d --name bookscout-p8-test \
+  -e POSTGRES_USER=bookscout -e POSTGRES_PASSWORD=local-test-password \
+  -e POSTGRES_DB=bookscout_test -p 127.0.0.1:55432:5432 postgres:17
+until docker exec bookscout-p8-test pg_isready -U bookscout -d bookscout_test; do sleep 1; done
+export BOOKSCOUT_TEST_DATABASE_URL=postgresql://bookscout:local-test-password@127.0.0.1:55432/bookscout_test
+python -m pytest -q --cov=bookscout --cov-branch --cov-report=term-missing --cov-fail-under=80
+docker stop bookscout-p8-test
+```
+
+Используйте только отдельную тестовую БД: старый тест переноса требует
+пустого источника назначения, новые тесты создают отдельные временные
+БД и удаляют их после проверки. Для повторного полного прогона создайте
+контейнер заново. CI запускает ту же команду с отдельным PostgreSQL.
+Отдельно, без PostgreSQL (серверные тесты будут пропущены):
+
+```bash
+unset BOOKSCOUT_TEST_DATABASE_URL
+python -m pytest -q bookscout-core/tests/test_analysis.py
+```
+
+Воспроизведение безопасного журнала (SQLite, без внешнего API):
+
+```bash
+python -m pytest -q -s bookscout-core/tests/test_analysis.py -k logs_correlate
+```
+
+При настроенной тестовой PostgreSQL проверка миграции и реального
+перезапуска HTTP-процесса:
+
+```bash
+python -m pytest -q -s bookscout-core/tests/test_analysis.py -k migration
+```
