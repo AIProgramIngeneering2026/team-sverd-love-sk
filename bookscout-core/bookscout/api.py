@@ -158,14 +158,31 @@ def create_app(*, database_path: str | None = None, token: str | None = None,
         request.state.job_id = None
         request.state.operation = None
         request.state.proposal_id = None
+
         try:
             response = await call_next(request)
         except Exception:
-            response = JSONResponse(status_code=500, content=_error("internal_error", "Внутренняя ошибка сервиса"))
-        response.headers["X-Correlation-ID"] = request.state.correlation_id
-        event("http.completed", correlation_id=request.state.correlation_id,
-              job_id=request.state.job_id, operation=request.state.operation,
-              status=response.status_code, proposal_id=request.state.proposal_id)
+            response = JSONResponse(
+                status_code=500,
+                content=_error(
+                    "internal_error",
+                    "Внутренняя ошибка сервиса",
+                ),
+            )
+
+        response.headers["X-Correlation-ID"] = (
+            request.state.correlation_id
+        )
+
+        event(
+            "http.completed",
+            correlation_id=request.state.correlation_id,
+            job_id=request.state.job_id,
+            operation=request.state.operation,
+            status=response.status_code,
+            proposal_id=request.state.proposal_id,
+        )
+
         return response
 
     @app.get("/health/live")
@@ -179,21 +196,6 @@ def create_app(*, database_path: str | None = None, token: str | None = None,
         except Exception:
             return JSONResponse(status_code=503, content={"status": "not_ready"})
         return {"status": "ready"}
-
-    @app.middleware("http")
-    async def correlate(request: Request, call_next):
-        request.state.correlation_id = str(uuid4())
-        request.state.job_id = None
-        request.state.operation = None
-        try:
-            response = await call_next(request)
-        except Exception:
-            response = JSONResponse(status_code=500, content=_error("internal_error", "Внутренняя ошибка сервиса"))
-        response.headers["X-Correlation-ID"] = request.state.correlation_id
-        event("http.completed", correlation_id=request.state.correlation_id,
-              job_id=request.state.job_id, operation=request.state.operation,
-              status=response.status_code)
-        return response
 
     @app.get("/health/live")
     def liveness():
