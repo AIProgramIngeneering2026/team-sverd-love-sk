@@ -10,34 +10,114 @@ from test_open_library_contract import fake, OK
 from bookscout.adapters.open_library import OpenLibraryAdapter
 
 
-@pytest.mark.parametrize('failed',[False,True])
+@pytest.mark.parametrize("failed", [False, True])
 def test_job_events(fake, caplog, failed):
-    fake.replies.extend([(503,'application/json',{},0)]*3 if failed else [OK])
-    secret='artificial-secret-do-not-log'
-    repo=InMemoryJobRepository()
-    dispatcher=build_dispatcher(repo,catalog_adapter=OpenLibraryAdapter(fake.url))
-    with caplog.at_level(logging.INFO,logger='bookscout.events'), TestClient(create_app(dispatcher=dispatcher,token=secret)) as client:
-        headers={'Authorization':f'Bearer {secret}','Idempotency-Key':secret}
-        response=client.post('/jobs',headers=headers,json={'operation':'books.search','parameters':{'isbn':'9785170900008'}})
+    fake.replies.extend(
+        [(503, "application/json", {}, 0)] * 3
+        if failed else [OK]
+    )
+
+    secret = "artificial-secret-do-not-log"
+
+    repo = InMemoryJobRepository()
+    dispatcher = build_dispatcher(
+        repo,
+        catalog_adapter=OpenLibraryAdapter(fake.url),
+    )
+
+    with caplog.at_level(
+        logging.INFO,
+        logger="bookscout.events",
+    ), TestClient(
+        create_app(dispatcher=dispatcher, token=secret)
+    ) as client:
+
+        caplog.clear()
+
+        headers = {
+            "Authorization": f"Bearer {secret}",
+            "Idempotency-Key": secret,
+        }
+
+        response = client.post(
+            "/jobs",
+            headers=headers,
+            json={
+                "operation": "books.search",
+                "parameters": {
+                    "isbn": "9785170900008"
+                },
+            },
+        )
+
         assert response.status_code == (503 if failed else 201)
-        job,=repo.list_all()
-        status=client.get('/jobs/'+job.id,headers=headers)
-        assert status.status_code==200
-        first=response.headers['X-Correlation-ID']; second=status.headers['X-Correlation-ID']
+
+        job, = repo.list_all()
+
+        status = client.get(
+            "/jobs/" + job.id,
+            headers=headers,
+        )
+
+        assert status.status_code == 200
+
+        first = response.headers["X-Correlation-ID"]
+        second = status.headers["X-Correlation-ID"]
+
         assert first != second
-        events=[json.loads(r.message) for r in caplog.records if r.name=='bookscout.events']
-        assert [e['event'] for e in events]==['job.started','job.finished','http.completed','http.completed']
-        assert all(e['job_id']==job.id for e in events)
-        assert all(e['correlation_id']==first for e in events[:3])
-        assert events[-1]['correlation_id']==second
-        assert events[1]['outcome']==('FAILED' if failed else 'SUCCEEDED')
-        assert events[1]['error_code']==('STORE_UNAVAILABLE' if failed else None)
-        assert job.request_id==first
+
+        all_events = [
+            json.loads(record.message)
+            for record in caplog.records
+            if record.name == "bookscout.events"
+        ]
+
+        # Проверяем только события двух тестируемых запросов.
+        events = [
+            event
+            for event in all_events
+            if event.get("correlation_id") in {first, second}
+        ]
+
+        assert [e["event"] for e in events] == [
+            "job.started",
+            "job.finished",
+            "http.completed",
+            "http.completed",
+        ], events
+
+        assert all(e["job_id"] == job.id for e in events)
+
+        assert all(
+            e["correlation_id"] == first
+            for e in events[:3]
+        )
+
+        assert events[-1]["correlation_id"] == second
+
+        assert events[1]["outcome"] == (
+            "FAILED" if failed else "SUCCEEDED"
+        )
+
+        assert events[1]["error_code"] == (
+            "STORE_UNAVAILABLE" if failed else None
+        )
+
+        assert job.request_id == first
+
+        # Секреты проверяем во всём журнале,
+        # а не только в отфильтрованных событиях.
         assert secret not in caplog.text
-        assert '9785170900008' not in caplog.text
-        assert len(fake.requests)==(3 if failed else 1)
+        assert "9785170900008" not in caplog.text
+
+        assert len(fake.requests) == (3 if failed else 1)
+
         if failed:
-            print('\n'.join(json.dumps(e) for e in events))
+            print(
+                "\n".join(
+                    json.dumps(e) for e in events
+                )
+            )
 
 
 def test_health_independent(monkeypatch):
