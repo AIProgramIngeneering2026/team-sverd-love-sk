@@ -21,6 +21,12 @@ def test_transfer_and_postgres(tmp_path):
     old=SQLiteJobRepository(path)
     payload={'isbn':'9785170900008'}
     job=build_dispatcher(old,catalog_adapter=DemoCatalogAdapter()).dispatch('books.search',payload,idempotency_key='old-key',request_hash='old-hash')
+    with TestClient(create_app(dispatcher=build_dispatcher(old,catalog_adapter=DemoCatalogAdapter()),token='demo')) as client:
+        headers={'Authorization':'Bearer demo'}
+        proposal=client.post('/jobs/'+job.id+'/analysis',headers=headers).json()
+        saved=client.put('/proposals/'+proposal['proposal_id']+'/decision',headers=headers,
+                         json={'choice':'accept','comment':'Review manually'}).json()
+        assert saved['status']=='accepted'
     transfer(path,dsn)
     assert repo.get(job.id).result==job.result
     assert repo.history(job.id)==old.history(job.id)
@@ -30,6 +36,7 @@ def test_transfer_and_postgres(tmp_path):
         headers={'Authorization':'Bearer demo','Idempotency-Key':'new-key-123'}
         assert client.get('/health/ready').status_code==200
         assert client.get('/jobs/'+job.id,headers=headers).json()['state']=='SUCCEEDED'
+        assert client.get('/jobs/'+job.id+'/analysis',headers=headers).json()['analysis']==saved
         first=client.post('/jobs',headers=headers,json={'operation':'books.search','parameters':payload})
         second=client.post('/jobs',headers=headers,json={'operation':'books.search','parameters':payload})
         assert first.status_code==201 and first.json()==second.json()

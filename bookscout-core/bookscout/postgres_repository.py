@@ -19,6 +19,7 @@ class PostgresJobRepository:
         with self._connect() as conn:
             conn.execute('SELECT id FROM jobs LIMIT 1')
             conn.execute('SELECT id FROM job_events LIMIT 1')
+            conn.execute('SELECT id FROM job_proposals LIMIT 1')
 
     def add(self, job):
         self.create_or_get(job, None, None)
@@ -75,11 +76,11 @@ class PostgresJobRepository:
             return list(conn.execute('SELECT * FROM job_events WHERE job_id=%s ORDER BY id',(job_id,)))
 
 
-def migrate(dsn):
+def migrate(dsn, migrations_dir=None):
     with PostgresJobRepository(dsn)._connect() as conn:
         conn.execute('SELECT pg_advisory_xact_lock(71001)')
         conn.execute('CREATE TABLE IF NOT EXISTS schema_migrations(version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)')
-        for path in sorted(Path(__file__).with_name('postgres_migrations').glob('*.sql')):
+        for path in sorted((Path(migrations_dir) if migrations_dir else Path(__file__).with_name('postgres_migrations')).glob('*.sql')):
             if not conn.execute('SELECT 1 FROM schema_migrations WHERE version=%s',(path.name,)).fetchone():
                 conn.execute(path.read_text())
                 conn.execute('INSERT INTO schema_migrations VALUES (%s,%s)',(path.name,datetime.now(timezone.utc).isoformat()))

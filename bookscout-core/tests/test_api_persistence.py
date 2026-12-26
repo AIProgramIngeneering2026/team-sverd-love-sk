@@ -17,7 +17,7 @@ PAYLOAD = {"operation": "books.search", "parameters": {"isbn": "9785170900008"}}
 @pytest.fixture
 def migrated_db(tmp_path):
     path = tmp_path / "bookscout.sqlite3"
-    assert migrate(path) == ["0001_initial.sql"]
+    assert migrate(path) == ["0001_initial.sql", "0002_job_proposals.sql"]
     return path
 
 
@@ -100,7 +100,7 @@ def test_authentication_is_required(migrated_db):
 def test_migration_is_idempotent_and_creates_schema_on_empty_database(tmp_path):
     path = tmp_path / "empty.sqlite3"
     assert not path.exists()
-    assert migrate(path) == ["0001_initial.sql"]
+    assert migrate(path) == ["0001_initial.sql", "0002_job_proposals.sql"]
     assert migrate(path) == []
     with sqlite3.connect(path) as conn:
         tables = {row[0] for row in conn.execute(

@@ -47,6 +47,7 @@ class SQLiteJobRepository:
         conn = self._connect()
         try:
             conn.execute("SELECT id FROM jobs LIMIT 1").fetchone()
+            conn.execute("SELECT id FROM job_proposals LIMIT 1").fetchone()
         finally:
             conn.close()
 
